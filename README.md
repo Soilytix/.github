@@ -1,6 +1,6 @@
 <div align="center">
 
-![Soilytix logo](profile/banner.jpg)
+![Soilytix logo](https://github.com/Soilytix/.github/blob/main/profile%2Fbanner.jpg)
 <!-- # Soilytix  -->
 
 
