@@ -1,6 +1,9 @@
 <div align="center">
 
-# Soilytix
+![Soilytix logo](profile/banner.jpg)
+<!-- # Soilytix  -->
+
+
 
 **Your soil is alive — get to know it.**
 
