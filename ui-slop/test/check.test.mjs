@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const check = join(here, "..", "check.mjs");
 const run = (file, ...flags) => spawnSync("node", [check, ...flags, join(here, "fixtures", file)], { encoding: "utf8" });
-const WARN = new Set(["mono-eyebrow", "pill-tab", "card-inception"]);
+const WARN = new Set(["mono-eyebrow", "pill-tab", "card-inception", "fingernail-pseudo"]);
 
 for (const file of readdirSync(join(here, "fixtures"))) {
   const [rule, kind] = file.split(".");
