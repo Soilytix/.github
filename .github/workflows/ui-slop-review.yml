@@ -3,6 +3,10 @@
 name: ui-slop-review
 on:
   workflow_call:
+    inputs:
+      model:
+        type: string
+        default: claude-opus-5-5
     secrets:
       ANTHROPIC_API_KEY:
         required: false
@@ -40,11 +44,13 @@ jobs:
         with:
           persist-credentials: false
       - if: steps.gate.outputs.run == 'true'
+        id: claude
         uses: anthropics/claude-code-action@79726e053e92242dd7646f03bbe761ca2a2a6aa6
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ github.token }}
           claude_args: >-
+            --model ${{ inputs.model }}
             --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Read,Grep,Glob"
           prompt: |
             Review the UI changes in pull request #${{ github.event.pull_request.number }} of
@@ -61,3 +67,6 @@ jobs:
             Post exactly one comment with `gh pr comment ${{ github.event.pull_request.number }} --body ...`.
             For each finding give file:line, the smell, and a one-line fix that stays inside the repo's
             design system. If there are none, say "No UI slop found." Do not comment on anything else.
+      # Full output is off (it would log tool results); on failure print only the final error text.
+      - if: failure() && steps.gate.outputs.run == 'true'
+        run: jq -r '.[] | select(.type == "result") | .result // .errors // empty' "$RUNNER_TEMP/claude-execution-output.json"
