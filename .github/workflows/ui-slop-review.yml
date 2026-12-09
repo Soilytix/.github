@@ -1,0 +1,63 @@
+# AI review of a PR's UI changes for the smells a regex cannot see. Posts one PR comment.
+# Skips cleanly when the caller passes no ANTHROPIC_API_KEY or the PR touches no UI files.
+name: ui-slop-review
+on:
+  workflow_call:
+    secrets:
+      ANTHROPIC_API_KEY:
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Decide whether to review
+        id: gate
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::notice title=ui-slop-review::No ANTHROPIC_API_KEY passed; review skipped."
+            echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          ui=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename' \
+            | grep -E '\.(tsx|jsx|html|astro|svelte|vue|mdx|css|scss)$' || true)
+          if [ -z "$ui" ]; then
+            echo "::notice title=ui-slop-review::No UI files changed; review skipped."
+            echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.gate.outputs.run == 'true'
+        uses: anthropics/claude-code-action@79726e053e92242dd7646f03bbe761ca2a2a6aa6
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          claude_args: >-
+            --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Read,Grep,Glob"
+          prompt: |
+            Review the UI changes in pull request #${{ github.event.pull_request.number }} of
+            ${{ github.repository }}. Read the diff with `gh pr diff ${{ github.event.pull_request.number }}`.
+            Judge only lines this PR adds, and only these smells (a separate linter covers the rest):
+            1. Context leakage: backend, architecture, model, pipeline or prompt talk in user-facing copy,
+               instead of what the user gets.
+            2. Performative copy: marketing puffery or inflated claims in place of the plain claim.
+            3. Card inception: cards inside cards, or grids of identical rounded bordered cards where rows
+               or a table would do.
+            4. Tasteful-AI trap: a beige/cream, serif, orange-accent look applied regardless of the repo's
+               own design system.
+            5. Icon over-decoration: an icon on every heading or item, decorative icons, or mixed icon sets.
+            Post exactly one comment with `gh pr comment ${{ github.event.pull_request.number }} --body ...`.
+            For each finding give file:line, the smell, and a one-line fix that stays inside the repo's
+            design system. If there are none, say "No UI slop found." Do not comment on anything else.
