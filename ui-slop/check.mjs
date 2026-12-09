@@ -9,7 +9,8 @@ import { existsSync, readFileSync } from "node:fs";
 
 const FIX = {
   "fingernail-border":
-    "mark state with a fill, a full ring or text weight; a single side is only a 1px neutral hairline divider",
+    "state is a fill, a full ring (inset 0 0 0 1px) or text weight; a single side is only a 1px neutral hairline border divider",
+  "fingernail-pseudo": "state is a fill, a full ring (inset 0 0 0 1px) or text weight; drop the edge bar",
   "purple-gradient": "use the design system's flat brand or neutral colour",
   "decorative-pulse": "show real state as static text or nothing; animate only skeletons and loading",
   "emoji-ui": "use text, or one icon from the project's icon set",
@@ -19,7 +20,7 @@ const FIX = {
   "card-inception": "use one surface: rows, dividers or a table inside a single card",
   "escape-hatch": "write `ui-slop-ok: <rule> — <reason>` with a real reason",
 };
-const WARN = new Set(["mono-eyebrow", "pill-tab", "card-inception"]);
+const WARN = new Set(["mono-eyebrow", "pill-tab", "card-inception", "fingernail-pseudo"]);
 
 const args = process.argv.slice(2);
 const strict = args.includes("--strict");
@@ -94,7 +95,7 @@ const isPurple = (c) => {
 // ---------- fingernail borders (ported from platform scripts/check-no-fingernails.mjs) ----------
 const SIDE = "(?:left|right|top|bottom|inline-start|inline-end|block-start|block-end)";
 const NEUTRAL_NAME =
-  "border|line|rule|grid|hairline|divider|ink|text|muted|n\\d+|gr[ae]y|shade|neutral|charcoal|stone|graphite|slate";
+  "border|line|rule|grid|axis|hairline|divider|ink|text|muted|n\\d+|gr[ae]y|shade|neutral|charcoal|stone|graphite|slate";
 const NEUTRAL = new RegExp(
   `var\\(--[\\w-]*(${NEUTRAL_NAME})[\\w-]*\\)|^\\s*(transparent|currentcolor)\\s*(!important)?\\s*$`,
   "i"
@@ -106,6 +107,40 @@ const widthOf = (v) => {
   if (!m) return null;
   const n = Number(m[2]);
   return m[3] === "rem" || m[3] === "em" ? n * 16 : m[3] === "mm" ? n * 3.78 : n;
+};
+// An inset box-shadow layer offset on one axis only, with no blur or spread, draws a one-edge bar.
+const topLevel = (s, sep) => {
+  const out = [""];
+  let depth = 0;
+  for (const ch of s) {
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    if (depth === 0 && sep.test(ch)) out.push("");
+    else out[out.length - 1] += ch;
+  }
+  return out.map((x) => x.trim()).filter(Boolean);
+};
+const insetBar = (value) =>
+  topLevel(value, /,/).some((layer) => {
+    const parts = topLevel(layer, /\s/);
+    if (!parts.some((p) => /^inset$/i.test(p))) return false;
+    const len = parts.filter((p) => /^-?(\d*\.)?\d+(px|rem|em)?$/.test(p)).map(parseFloat);
+    if (len.length < 2) return false;
+    const [x, y, blur = 0, spread = 0] = len;
+    if (blur || spread || (x === 0) === (y === 0)) return false;
+    // A 1px achromatic bevel (white/black/grey highlight) is a hairline, like a 1px neutral border.
+    const colour = parts.find((p) => !/^inset$/i.test(p) && !/^-?(\d*\.)?\d+(px|rem|em)?$/.test(p)) ?? "";
+    return !(Math.abs(x || y) <= 1 && achromatic(colour));
+  });
+const achromatic = (c) => {
+  if (/^(white|black|transparent|currentcolor)$/i.test(c) || NEUTRAL.test(c)) return true;
+  let m = c.match(/^#([0-9a-f]{3,8})$/i);
+  if (m) {
+    const h = m[1].length <= 4 ? [...m[1]].map((x) => x + x).join("") : m[1];
+    return h.slice(0, 2) === h.slice(2, 4) && h.slice(2, 4) === h.slice(4, 6);
+  }
+  m = c.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i);
+  return !!m && m[1] === m[2] && m[2] === m[3];
 };
 
 // ---------- copy ----------
@@ -192,6 +227,18 @@ for (const file of files) {
         if (oneSided && /border-radius\s*:\s*(?!0\b)/.test(body))
           add(lineOf(at), "fingernail-border", "one-sided border on a rounded surface");
       }
+      if (/::?(before|after)\b/.test(selector) && /position\s*:\s*absolute/i.test(body)) {
+        const px = (prop) => {
+          const v = body.match(new RegExp(`(?:^|[;\\s])${prop}\\s*:\\s*([^;]+)`, "i"))?.[1];
+          return v === undefined ? undefined : /^\s*0(px)?\s*(!important)?\s*$/.test(v) ? 0 : widthOf(v) ?? Infinity;
+        };
+        const edge = (a, b) => (px(a) === 0) !== (px(b) === 0) && (px(a) === undefined || px(b) === undefined);
+        const thin = (p) => px(p) !== undefined && px(p) <= 6;
+        const bar = (edge("left", "right") && thin("width") && px("width") > 1 && !thin("height")) ||
+          (edge("top", "bottom") && thin("height") && px("height") > 1 && !thin("width"));
+        if (bar && !/skeleton|loading|waiting|progress|busy|pending/i.test(selector) && /background(-color)?\s*:\s*(?!\s*(none|transparent)\b)/i.test(body))
+          add(lineOf(at), "fingernail-pseudo", "pseudo-element bar pinned to one edge");
+      }
       if (
         /text-transform\s*:\s*uppercase/i.test(body) &&
         /letter-spacing\s*:\s*(0?\.\d*[1-9]|[1-9])/i.test(body) &&
@@ -217,6 +264,15 @@ for (const file of files) {
       const colours = inner.match(/#[0-9a-f]{3,8}\b|(rgba?|hsla?|oklch)\([^)]*\)|var\([^)]*\)|[a-z]+/gi) ?? [];
       if (colours.some(isPurple))
         add(lineOf(m.index), "purple-gradient", "purple/indigo/violet gradient");
+    }
+
+  // One-sided inset box-shadow bars: CSS / inline styles, JSX boxShadow, Tailwind shadow-[inset_…].
+  if (!prose)
+    for (const d of text.matchAll(
+      /box-shadow\s*:\s*([^;}"'`]+)|boxShadow\s*:\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`)|(?:^|[\s"'`:])shadow-\[(inset_[^\]\s]+)\]/g
+    )) {
+      const value = (d[1] ?? d[2] ?? d[3] ?? d[4] ?? d[5]).replace(/_/g, " ");
+      if (insetBar(value)) add(lineOf(d.index + d[0].search(/[^\s"'`:]/)), "fingernail-border", "one-sided inset box-shadow bar");
     }
 
   // JSX inline styles: one-sided borders.

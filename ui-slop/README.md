@@ -16,7 +16,8 @@ an annotation on the line. Every finding prints its fix.
 
 | Rule | Level | Catches | Fix |
 |---|---|---|---|
-| `fingernail-border` | error | one-sided borders wider than 1px, in an accent colour, toggled by state, or on a rounded surface (CSS, inline styles, Tailwind) | state is a fill, a full ring or text weight; a single side is only a 1px neutral hairline divider |
+| `fingernail-border` | error | one-sided borders wider than 1px, in an accent colour, toggled by state, or on a rounded surface; inset `box-shadow`/`boxShadow`/`shadow-[inset_…]` offset on one axis with no blur or spread (except a 1px white/black/grey bevel) (CSS, inline styles, JSX, Tailwind) | state is a fill, a full ring (`inset 0 0 0 1px`) or text weight; a single side is only a 1px neutral hairline border divider |
+| `fingernail-pseudo` | warning | an absolutely positioned `::before`/`::after` pinned to one edge, 2–6px thick, with a background (not loading/progress) | state is a fill, a full ring or text weight; drop the edge bar |
 | `purple-gradient` | error | gradients with a purple, indigo, violet or fuchsia stop (Tailwind `from-/via-/to-`, CSS `*-gradient()` by name, token or hue), aurora backgrounds | the design system's flat brand or neutral colour |
 | `decorative-pulse` | error | `animate-pulse`/`animate-ping` and CSS `pulse`/`ping`/`blink`/`glow`/`breathe` animations outside skeleton, loading or progress contexts | real state as static text, or nothing |
 | `emoji-ui` | error | emoji in JSX/HTML text and string literals in markup files | text, or one icon from the project's set |
@@ -59,10 +60,10 @@ on:
     branches: [main]
 jobs:
   check:
-    uses: Soilytix/.github/.github/workflows/ui-slop.yml@ui-slop-v1
+    uses: Soilytix/.github/.github/workflows/ui-slop.yml@ui-slop-v2
   review:
     if: github.event_name == 'pull_request'
-    uses: Soilytix/.github/.github/workflows/ui-slop-review.yml@ui-slop-v1
+    uses: Soilytix/.github/.github/workflows/ui-slop-review.yml@ui-slop-v2
     permissions:
       contents: read
       pull-requests: write
@@ -80,4 +81,4 @@ node <path-to>/Soilytix/.github/ui-slop/check.mjs
 ## Change the checker
 
 Add a `<rule>.bad.*` and `<rule>.clean.*` fixture under `test/fixtures/`, then
-`node --test ui-slop/test/`. Release by moving to a new tag (`ui-slop-v2`); callers pin the tag.
+`node --test ui-slop/test/`. Release by moving to a new tag (`ui-slop-v3`); callers pin the tag.

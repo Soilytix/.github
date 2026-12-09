@@ -7,7 +7,7 @@ on:
       ref:
         description: Soilytix/.github ref holding the checker
         type: string
-        default: ui-slop-v1
+        default: ui-slop-v2
       strict:
         description: Fail on heuristic warnings too
         type: boolean
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Soilytix/.github
-          ref: ${{ inputs.ref || (github.repository == 'Soilytix/.github' && github.sha) || 'ui-slop-v1' }}
+          ref: ${{ inputs.ref || (github.repository == 'Soilytix/.github' && github.sha) || 'ui-slop-v2' }}
           path: .ui-slop-checker
           persist-credentials: false
       - name: Check for UI slop

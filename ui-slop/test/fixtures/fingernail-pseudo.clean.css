@@ -1,0 +1,5 @@
+.dot::before { content: ""; position: absolute; left: 0; top: 0; width: 6px; height: 6px; background: var(--ok); }
+.overlay::after { content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: var(--scrim); }
+.item.active::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: transparent; }
+.row::after { content: ""; position: absolute; top: 0; left: 52px; right: 0; height: 1px; background: var(--fg); }
+.player.is-waiting::after { content: ""; position: absolute; left: 0; bottom: 0; width: 25%; height: 2px; background: var(--rose); }

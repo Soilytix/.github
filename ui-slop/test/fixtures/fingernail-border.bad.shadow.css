@@ -1,0 +1,2 @@
+.episode.selected { border-radius: 10px; box-shadow: inset 2px 0 0 var(--text-primary); }
+.tab.active { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), inset 0 -2px 0 #8EDE3D; }
