@@ -48,7 +48,7 @@ const ignore = existsSync(".ui-slop.json")
   : [];
 
 const files = (
-  given.length ? given : execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n")
+  given.length ? given : execFileSync("git", ["ls-files"], { encoding: "utf8", maxBuffer: 1 << 28 }).split("\n")
 ).filter(
   (f) =>
     EXT.test(f) &&
@@ -110,7 +110,7 @@ const widthOf = (v) => {
 
 // ---------- copy ----------
 const PERFORMATIVE =
-  /\b(seamless(ly)?|supercharg(e|es|ed|ing)|unlock(s|ed|ing)?|effortless(ly)?|blazing(ly)?|elevat(e|es|ed|ing)|revolutioni[sz](e|es|ed|ing)|next-level|game-chang(er|ers|ing)|cutting-edge|unleash(es|ed|ing)?|turbocharg(e|es|ed|ing)|best-in-class|world-class)\b/i;
+  /(?<![-.\w$])(seamless(ly)?|supercharg(e|es|ed|ing)|unlock(s|ing)? (the |your )?(full |true |hidden )?(power|potential|insights?|value|growth)|effortless(ly)?|blazing(ly)?|elevat(e|es|ing)|revolutioni[sz](e|es|ed|ing)|next-level|game-chang(er|ers|ing)|cutting-edge|unleash(es|ed|ing)?|turbocharg(e|es|ed|ing)|best-in-class|world-class)(?![-\w(:])/i;
 const EMOJI = /\p{Emoji_Presentation}|\p{Extended_Pictographic}️/u;
 const stripComments = (line) =>
   line
@@ -198,9 +198,9 @@ for (const file of files) {
         /font-family\s*:[^;]*(mono|code|courier|menlo|consolas)/i.test(body)
       )
         add(lineOf(at), "mono-eyebrow", "monospace uppercase tracked label");
-      const anim = body.match(/animation(-name)?\s*:[^;]*\b(pulse|ping|blink|glow|breathe)\b/i);
+      const anim = body.match(/animation(-name)?\s*:([^;]*[\s,])?(pulse|ping|blink|glow|breathe)(-dot)?(?=[\s,;]|$)/i);
       if (anim && !/skeleton|loading|shimmer|placeholder|spinner|busy|pending/i.test(selector))
-        add(lineOf(at + body.indexOf(anim[0])), "decorative-pulse", `decorative ${anim[2]} animation`);
+        add(lineOf(at + body.indexOf(anim[0])), "decorative-pulse", `decorative ${anim[3]} animation`);
     }
 
   // CSS gradients anywhere (stylesheets, inline styles, Tailwind arbitrary values).
@@ -254,7 +254,7 @@ for (const file of files) {
       if (/(^|[\s"'`])border-[lrtbse]-(brand|status|functional|accent|lime|gold|warn|primary-(?!dark))/.test(line))
         add(ln, "fingernail-border", "one-sided Tailwind border in an accent colour");
       if (
-        /(^|[\s"'`])rounded(-|[\s"'`]|$)/.test(line) &&
+        /(^|[\s"'`])rounded(?!-none)(-|[\s"'`]|$)/.test(line) &&
         /(^|[\s"'`])border-[lrtbse](?!-0\b)([\s"'`-]|$)/.test(line)
       )
         add(ln, "fingernail-border", "one-sided Tailwind border on a rounded surface");
@@ -268,15 +268,15 @@ for (const file of files) {
         add(ln, "purple-gradient", "aurora background");
 
       // Decorative pulse/ping.
-      const pulse = line.match(/(^|[\s"'`:])animate-(pulse|ping)\b/);
-      if (pulse) {
+      const pulse = line.match(/(^|[\s"'`:])animate-(pulse|ping)(-[\w-]+)?(?=$|[\s"'`])/);
+      if (pulse && !/\butility\s*:/.test(line)) {
         const ctx = lines.slice(Math.max(0, n - 3), n + 2).join("\n");
-        if (!/skeleton|loading|isLoading|placeholder|shimmer|spinner|aria-busy|pending|isPending|fetching/i.test(ctx))
+        if (!/skeleton|loading|isLoading|placeholder|shimmer|spinner|aria-busy|pending|isPending|fetching|progress|uploading|saving|syncing|streaming/i.test(ctx))
           add(ln, "decorative-pulse", `decorative animate-${pulse[2]}`);
       }
 
       // Monospace eyebrow.
-      if (has(line, "font-mono") && has(line, "uppercase") && /(^|[\s"'`:])tracking-(wide|wider|widest|\[(0?\.\d*[1-9]|[1-9])[^\]]*\])/.test(line))
+      if (has(line, "font-mono") && has(line, "uppercase") && !/(^|[\s"'`])fill-/.test(line) && /(^|[\s"'`:])tracking-(wide|wider|widest|\[(0?\.\d*[1-9]|[1-9])[^\]]*\])/.test(line))
         add(ln, "mono-eyebrow", "monospace uppercase tracked label");
 
       // Pill tab poking out of a card's top edge.
@@ -312,8 +312,8 @@ for (const file of files) {
     const visible = prose ? [line] : [...bare, ...strings(line)].filter((s) => !/^["'`][\w./@:#-]*["'`]$/.test(s));
     if ((markup || prose) && visible.some((s) => EMOJI.test(s)))
       add(ln, "emoji-ui", "emoji in UI text");
-    const word = visible.map((s) => s.match(PERFORMATIVE)).find(Boolean);
-    if (word && !/unlock\s*\(/i.test(line)) add(ln, "performative-copy", `performative copy "${word[0]}"`);
+    const word = visible.filter((s) => !s.includes("\\b")).map((s) => s.match(PERFORMATIVE)).find(Boolean); // regex sources are not copy
+    if (word) add(ln, "performative-copy", `performative copy "${word[0]}"`);
   });
 }
 
