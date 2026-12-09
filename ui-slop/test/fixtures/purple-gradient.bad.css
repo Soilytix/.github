@@ -1,0 +1,2 @@
+.hero { background: radial-gradient(circle at top, oklch(0.6 0.2 300), transparent); }
+.glow { background-image: linear-gradient(90deg, var(--color-violet-500), var(--color-sky-400)); }

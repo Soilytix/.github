@@ -1,0 +1,37 @@
+# Shared UI slop check. Call it from a repo (workflow_call), or require it org-wide with a
+# ruleset "Require workflows to pass" rule (pull_request / merge_group). Rules: ui-slop/README.md.
+name: ui-slop
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Soilytix/.github ref holding the checker
+        type: string
+        default: ui-slop-v1
+      strict:
+        description: Fail on heuristic warnings too
+        type: boolean
+        default: false
+  workflow_dispatch:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  ui-slop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Soilytix/.github
+          ref: ${{ inputs.ref || (github.repository == 'Soilytix/.github' && github.sha) || 'ui-slop-v1' }}
+          path: .ui-slop-checker
+          persist-credentials: false
+      - name: Check for UI slop
+        run: node .ui-slop-checker/ui-slop/check.mjs ${{ inputs.strict && '--strict' || '' }}

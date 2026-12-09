@@ -1,0 +1,2 @@
+.hero { background: var(--brand); }
+.fade { background: linear-gradient(to bottom, transparent, var(--surface)); }
